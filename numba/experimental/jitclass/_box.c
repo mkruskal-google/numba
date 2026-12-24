@@ -13,7 +13,8 @@ typedef struct {
  * It points to a function is code segment that does not need user deallocation
  * and does not disappear while the process is still running.
  */
-static void (*MemInfo_release)(void*) = NULL;
+typedef struct MemInfo NRT_MemInfo;
+static void (*MemInfo_release)(NRT_MemInfo*) = NULL;
 
 
 /*
@@ -22,7 +23,8 @@ static void (*MemInfo_release)(void*) = NULL;
  * meminfoptr and dataptr are set to NULL.
  */
 static
-int Box_init(BoxObject *self, PyObject *args, PyObject *kwds) {
+int Box_init(PyObject *self_obj, PyObject *args, PyObject *kwds) {
+    BoxObject *self = (BoxObject *)self_obj;
     static char *keywords[] = {NULL};
     if (!PyArg_ParseTupleAndKeywords(args, kwds, "", keywords))
     {
@@ -40,9 +42,10 @@ int Box_init(BoxObject *self, PyObject *args, PyObject *kwds) {
  * Free the instance.
  */
 static
-void box_dealloc(BoxObject *box)
+void box_dealloc(PyObject *box_obj)
 {
-    if (box->meminfoptr) MemInfo_release((void*)box->meminfoptr);
+    BoxObject *box = (BoxObject *)box_obj;
+    if (box->meminfoptr) MemInfo_release((NRT_MemInfo*)box->meminfoptr);
     Py_TYPE(box)->tp_free((PyObject *) box);
 }
 
@@ -55,7 +58,7 @@ static PyTypeObject BoxType = {
     "_box.Box",                               /* tp_name */
     sizeof(BoxObject),                        /* tp_basicsize */
     0,                                        /* tp_itemsize */
-    (destructor)box_dealloc,                  /* tp_dealloc */
+    box_dealloc,                              /* tp_dealloc */
     0,                                        /* tp_vectorcall_offset */
     0,                                        /* tp_getattr */
     0,                                        /* tp_setattr */
@@ -86,7 +89,7 @@ static PyTypeObject BoxType = {
     0,                                        /* tp_descr_get */
     0,                                        /* tp_descr_set */
     0,                                        /* tp_dictoffset */
-    (initproc)Box_init,                       /* tp_init */
+    Box_init,                                 /* tp_init */
     0,                                        /* tp_alloc */
     PyType_GenericNew,                        /* tp_new */
     0,                                        /* tp_free */
@@ -176,7 +179,7 @@ PyObject* box_get_meminfoptr(PyObject *self, PyObject *args) {
 
 
 static PyMethodDef ext_methods[] = {
-#define declmethod(func) { #func , ( PyCFunction )func , METH_VARARGS , NULL }
+#define declmethod(func) { #func , func , METH_VARARGS , NULL }
     declmethod(box_get_dataptr),
     declmethod(box_get_meminfoptr),
     { NULL },
